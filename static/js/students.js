@@ -1,300 +1,290 @@
+const API_URL = "http://127.0.0.1:5000/api/students";
 
-// Sample student records
-let students = [
-    {
-        id: 1,
-        name: "Rahul Das",
-        roll: "101",
-        email: "rahul@example.com",
-        status: "Active"
-    },
-    {
-        id: 2,
-        name: "Priya Roy",
-        roll: "102",
-        email: "priya@example.com",
-        status: "Active"
-    },
-    {
-        id: 3,
-        name: "Amit Sen",
-        roll: "103",
-        email: "amit@example.com",
-        status: "Inactive"
-    },
-    {
-        id: 4,
-        name: "Sneha Dey",
-        roll: "104",
-        email: "sneha@example.com",
-        status: "Active"
-    },
-    {
-        id: 5,
-        name: "Arjun Das",
-        roll: "105",
-        email: "arjun@example.com",
-        status: "Active"
+let students = [];
+
+const studentTableBody = document.getElementById("studentTableBody");
+const studentForm = document.getElementById("studentForm");
+const studentModal = document.getElementById("studentModal");
+const searchStudent = document.getElementById("searchStudent");
+
+const studentIdInput = document.getElementById("studentId");
+const studentNameInput = document.getElementById("studentName");
+const studentDepartmentInput = document.getElementById("studentDepartment");
+const studentYearInput = document.getElementById("studentYear");
+const studentClassroomInput = document.getElementById("studentClassroom");
+
+// Load students from Flask
+async function loadStudents() {
+    try {
+        const response = await fetch(API_URL);
+
+        if (!response.ok) {
+            throw new Error("Could not load students.");
+        }
+
+        students = await response.json();
+        renderCurrentStudents();
+
+    } catch (error) {
+        console.error(error);
+        alert("Unable to load students. Make sure the Flask backend is running.");
     }
-];
+}
 
-
-// Get HTML elements
-const studentTableBody =
-    document.getElementById("studentTableBody");
-
-const studentForm =
-    document.getElementById("studentForm");
-
-const studentModal =
-    document.getElementById("studentModal");
-
-const searchStudent =
-    document.getElementById("searchStudent");
-
-
-// Display students in table
+// Display students
 function displayStudents(studentList) {
-
     studentTableBody.replaceChildren();
 
     document.getElementById("emptyMessage").style.display =
         studentList.length === 0 ? "block" : "none";
 
     studentList.forEach(student => {
-
         const row = document.createElement("tr");
 
-        const nameCell = document.createElement("td");
-        nameCell.textContent = student.name;
+        const values = [
+            student.student_id,
+            student.name,
+            student.department,
+            student.year,
+            student.classroom
+        ];
 
-        const rollCell = document.createElement("td");
-        rollCell.textContent = student.roll;
+        values.forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.appendChild(cell);
+        });
 
-        const emailCell = document.createElement("td");
-        emailCell.textContent = student.email;
-
+        // Status
         const statusCell = document.createElement("td");
-
         const statusBadge = document.createElement("span");
-        statusBadge.className =
-            `student-status ${student.status.toLowerCase()}`;
 
-        statusBadge.textContent = student.status;
+        const isActive = student.is_active === 1;
+
+        statusBadge.className = `student-status ${isActive ? "active" : "inactive"}`;
+        statusBadge.textContent = isActive ? "Active" : "Inactive";
 
         statusCell.appendChild(statusBadge);
+        row.appendChild(statusCell);
 
+        // Actions
         const actionCell = document.createElement("td");
 
         const editButton = document.createElement("button");
         editButton.className = "action-btn edit-btn";
         editButton.textContent = "Edit";
+
         editButton.addEventListener("click", () => {
-            editStudent(student.id);
+            editStudent(student.student_id);
         });
 
-        const deleteButton = document.createElement("button");
-        deleteButton.className = "action-btn delete-btn";
-        deleteButton.textContent = "Delete";
-        deleteButton.addEventListener("click", () => {
-            deleteStudent(student.id);
+        const statusButton = document.createElement("button");
+        statusButton.className = "action-btn delete-btn";
+        statusButton.textContent = isActive ? "Deactivate" : "Reactivate";
+
+        statusButton.addEventListener("click", () => {
+            changeStudentStatus(student.student_id, isActive);
         });
 
-        actionCell.append(editButton, deleteButton);
-
-        row.append(
-            nameCell,
-            rollCell,
-            emailCell,
-            statusCell,
-            actionCell
-        );
+        actionCell.append(editButton, statusButton);
+        row.appendChild(actionCell);
 
         studentTableBody.appendChild(row);
-
     });
 
     updateStatistics();
 }
 
-
-// Update student statistics
+// Update statistics
 function updateStatistics() {
-
     const active = students.filter(
-        student => student.status === "Active"
+        student => student.is_active === 1
     ).length;
 
     const inactive = students.length - active;
 
-    document.getElementById("totalCount").textContent =
-        students.length;
-
-    document.getElementById("activeCount").textContent =
-        active;
-
-    document.getElementById("inactiveCount").textContent =
-        inactive;
+    document.getElementById("totalCount").textContent = students.length;
+    document.getElementById("activeCount").textContent = active;
+    document.getElementById("inactiveCount").textContent = inactive;
 }
-
 
 // Open modal
 document.getElementById("openModal").addEventListener("click", () => {
     studentForm.reset();
+    studentIdInput.disabled = false;
     studentModal.style.display = "flex";
 });
-
 
 // Close modal
 document.getElementById("closeModal").addEventListener("click", () => {
     studentModal.style.display = "none";
 });
 
-
-// Register new student
-studentForm.addEventListener("submit", function(event) {
-
+// Register student
+studentForm.addEventListener("submit", async event => {
     event.preventDefault();
 
-    const name = document.getElementById("studentName").value.trim();
-    const roll = document.getElementById("studentRoll").value.trim();
-    const email = document.getElementById("studentEmail").value.trim();
-    const status = document.getElementById("studentStatus").value;
+    const student = {
+        student_id: studentIdInput.value.trim(),
+        name: studentNameInput.value.trim(),
+        department: studentDepartmentInput.value.trim(),
+        year: Number(studentYearInput.value),
+        classroom: studentClassroomInput.value.trim()
+    };
 
-    if (!name || !roll || !email) {
+    if (
+        !student.student_id ||
+        !student.name ||
+        !student.department ||
+        !student.year ||
+        !student.classroom
+    ) {
         alert("Please fill in all fields.");
         return;
     }
 
-    const duplicate = students.some(
-        student => student.roll.toLowerCase() === roll.toLowerCase()
-    );
+    try {
+        const response = await fetch(API_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(student)
+        });
 
-    if (duplicate) {
-        alert("This roll number already exists.");
-        return;
+        const result = await response.json();
+
+        if (!response.ok) {
+            alert(result.error || "Could not register student.");
+            return;
+        }
+
+        studentForm.reset();
+        studentModal.style.display = "none";
+
+        await loadStudents();
+        alert("Student registered successfully.");
+
+    } catch (error) {
+        console.error(error);
+        alert("Unable to connect to the Flask backend.");
     }
-
-    const newStudent = {
-        id: Date.now(),
-        name,
-        roll,
-        email,
-        status
-    };
-
-    students.push(newStudent);
-
-    studentForm.reset();
-    studentModal.style.display = "none";
-
-    renderCurrentStudents();
-
 });
-
 
 // Search students
-searchStudent.addEventListener("input", function() {
+searchStudent.addEventListener("input", renderCurrentStudents);
 
-    renderCurrentStudents();
-
-});
-
-
-// Edit student
-function editStudent(id) {
-
-    const student = students.find(item => item.id === id);
+// Edit student details
+async function editStudent(studentId) {
+    const student = students.find(
+        item => item.student_id === studentId
+    );
 
     if (!student) return;
 
     const newName = prompt("Enter student name:", student.name);
-
     if (newName === null) return;
 
-    const newRoll = prompt("Enter roll number:", student.roll);
+    const newDepartment = prompt("Enter department:", student.department);
+    if (newDepartment === null) return;
 
-    if (newRoll === null) return;
+    const newYear = prompt("Enter year (1-4):", student.year);
+    if (newYear === null) return;
 
-    const newEmail = prompt("Enter email:", student.email);
+    const newClassroom = prompt("Enter classroom:", student.classroom);
+    if (newClassroom === null) return;
 
-    if (newEmail === null) return;
+    const year = Number(newYear);
 
-    const newStatus = prompt(
-        "Enter status: Active or Inactive",
-        student.status
-    );
-
-    if (newStatus === null) return;
-
-    if (!newName.trim() || !newRoll.trim() || !newEmail.trim()) {
-        alert("Student details cannot be empty.");
+    if (
+        !newName.trim() ||
+        !newDepartment.trim() ||
+        !newClassroom.trim() ||
+        !Number.isInteger(year) ||
+        year < 1 ||
+        year > 4
+    ) {
+        alert("Please enter valid student details.");
         return;
     }
 
-    const validStatus = ["Active", "Inactive"];
+    try {
+        const response = await fetch(`${API_URL}/${studentId}`, {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                name: newName.trim(),
+                department: newDepartment.trim(),
+                year,
+                classroom: newClassroom.trim()
+            })
+        });
 
-    if (!validStatus.includes(newStatus.trim())) {
-        alert("Status must be Active or Inactive.");
-        return;
+        const result = await response.json();
+
+        if (!response.ok) {
+            alert(result.error || "Could not update student.");
+            return;
+        }
+
+        await loadStudents();
+        alert("Student updated successfully.");
+
+    } catch (error) {
+        console.error(error);
+        alert("Unable to connect to the Flask backend.");
     }
-
-    const duplicate = students.some(
-        item => item.id !== id &&
-        item.roll.toLowerCase() === newRoll.trim().toLowerCase()
-    );
-
-    if (duplicate) {
-        alert("This roll number already exists.");
-        return;
-    }
-
-    student.name = newName.trim();
-    student.roll = newRoll.trim();
-    student.email = newEmail.trim();
-    student.status = newStatus.trim();
-
-    renderCurrentStudents();
-
 }
 
+// Deactivate or reactivate student
+async function changeStudentStatus(studentId, currentlyActive) {
+    const action = currentlyActive ? "deactivate" : "reactivate";
 
-// Delete student
-function deleteStudent(id) {
-
-    const confirmDelete = confirm(
-        "Are you sure you want to delete this student?"
+    const confirmed = confirm(
+        `Are you sure you want to ${action} this student?`
     );
 
-    if (!confirmDelete) return;
+    if (!confirmed) return;
 
-    students = students.filter(
-        student => student.id !== id
-    );
+    try {
+        const response = await fetch(`${API_URL}/${studentId}`, {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                is_active: currentlyActive ? 0 : 1
+            })
+        });
 
-    renderCurrentStudents();
+        const result = await response.json();
 
+        if (!response.ok) {
+            alert(result.error || `Could not ${action} student.`);
+            return;
+        }
+
+        await loadStudents();
+
+    } catch (error) {
+        console.error(error);
+        alert("Unable to connect to the Flask backend.");
+    }
 }
 
-
-// Render current search results
+// Render search results
 function renderCurrentStudents() {
-
     const query = searchStudent.value.toLowerCase().trim();
 
-    const filteredStudents = students.filter(student => {
-
-        return (
-            student.name.toLowerCase().includes(query) ||
-            student.roll.toLowerCase().includes(query)
-        );
-
-    });
+    const filteredStudents = students.filter(student =>
+        student.name.toLowerCase().includes(query) ||
+        student.student_id.toLowerCase().includes(query)
+    );
 
     displayStudents(filteredStudents);
-
 }
 
-
-// Initial display
-renderCurrentStudents();
+// Initial load
+loadStudents();

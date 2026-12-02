@@ -1,63 +1,56 @@
 
-const accessLogs = [
-    {
-        id: 1,
-        name: "Rahul Das",
-        roll: "101",
-        room: "101",
-        date: "2026-10-30 09:15 AM",
-        method: "RFID",
-        result: "Granted"
-    },
-    {
-        id: 2,
-        name: "Priya Roy",
-        roll: "102",
-        room: "102",
-        date: "2026-10-30 10:20 AM",
-        method: "Fingerprint",
-        result: "Granted"
-    },
-    {
-        id: 3,
-        name: "Unknown User",
-        roll: "N/A",
-        room: "103",
-        date: "2026-10-30 11:05 AM",
-        method: "RFID",
-        result: "Denied"
-    },
-    {
-        id: 4,
-        name: "Sneha Dey",
-        roll: "104",
-        room: "101",
-        date: "2026-10-30 12:30 PM",
-        method: "Face Recognition",
-        result: "Granted"
-    },
-    {
-        id: 5,
-        name: "Unknown User",
-        roll: "N/A",
-        room: "201",
-        date: "2026-10-30 01:15 PM",
-        method: "Fingerprint",
-        result: "Denied"
-    }
-];
+const API_URL = "/api/access-logs";
 
 const logsTableBody = document.getElementById("logsTableBody");
+const emptyMessage = document.getElementById("logsEmptyMessage");
+const searchInput = document.getElementById("searchLogs");
+const statusFilter = document.getElementById("statusFilter");
 
+let accessLogs = [];
+
+// Convert the backend's 1/0 value into readable status.
+function getResult(log) {
+    return Number(log.access_granted) === 1
+        ? "Granted"
+        : "Denied";
+}
+
+// Fetch real access logs from Flask.
+async function fetchAccessLogs() {
+    emptyMessage.textContent = "Loading access logs...";
+    emptyMessage.style.display = "block";
+
+    try {
+        const response = await fetch(API_URL);
+
+        if (!response.ok) {
+            throw new Error(`HTTP error: ${response.status}`);
+        }
+
+        accessLogs = await response.json();
+
+        updateLogStatistics();
+        filterLogs();
+    } catch (error) {
+        console.error("Failed to load access logs:", error);
+
+        logsTableBody.replaceChildren();
+        emptyMessage.textContent =
+            "Unable to load access logs. Please try again.";
+        emptyMessage.style.display = "block";
+    }
+}
+
+// Update total, granted, and denied statistics.
 function updateLogStatistics() {
     const total = accessLogs.length;
 
-    const granted = accessLogs.filter(log =>
-        log.result === "Granted"
+    const granted = accessLogs.filter(
+        log => getResult(log) === "Granted"
     ).length;
 
-    const denied = accessLogs.filter(log =>
-        log.result === "Denied"
+    const denied = accessLogs.filter(
+        log => getResult(log) === "Denied"
     ).length;
 
     document.getElementById("totalAttempts").textContent = total;
@@ -65,21 +58,23 @@ function updateLogStatistics() {
     document.getElementById("deniedAttempts").textContent = denied;
 }
 
-function displayLogs(list = accessLogs) {
+// Display the logs in the table.
+function displayLogs(list) {
     logsTableBody.replaceChildren();
 
-    document.getElementById("logsEmptyMessage").style.display =
+    emptyMessage.textContent = "No access records found.";
+    emptyMessage.style.display =
         list.length === 0 ? "block" : "none";
 
     list.forEach(log => {
         const row = document.createElement("tr");
 
         const values = [
-            log.name,
-            log.roll,
-            log.room,
-            log.date,
-            log.method
+            log.log_id,
+            log.student_id ?? "N/A",
+            log.name ?? "Unknown User",
+            log.timestamp ?? "N/A",
+            log.access_method ?? "N/A"
         ];
 
         values.forEach(value => {
@@ -88,38 +83,45 @@ function displayLogs(list = accessLogs) {
             row.appendChild(cell);
         });
 
+        // Result badge
+        const result = getResult(log);
         const resultCell = document.createElement("td");
         const badge = document.createElement("span");
 
-        badge.className = "access-result " +
-            log.result.toLowerCase();
-
-        badge.textContent = log.result;
+        badge.className = "access-result " + result.toLowerCase();
+        badge.textContent = result;
 
         resultCell.appendChild(badge);
         row.appendChild(resultCell);
 
+        // Reason
+        const reasonCell = document.createElement("td");
+        reasonCell.textContent = log.reason ?? "—";
+        row.appendChild(reasonCell);
+
         logsTableBody.appendChild(row);
     });
-
-    updateLogStatistics();
 }
 
+// Search and filter the access logs.
 function filterLogs() {
-    const query = document.getElementById("searchLogs")
-        .value.toLowerCase();
-
-    const status = document.getElementById("statusFilter").value;
+    const query = searchInput.value.trim().toLowerCase();
+    const status = statusFilter.value;
 
     const filteredLogs = accessLogs.filter(log => {
+        const name = (log.name ?? "").toLowerCase();
+        const studentId = (log.student_id ?? "").toLowerCase();
+        const method = (log.access_method ?? "").toLowerCase();
+        const reason = (log.reason ?? "").toLowerCase();
+
         const matchesSearch =
-            log.name.toLowerCase().includes(query) ||
-            log.roll.toLowerCase().includes(query) ||
-            log.room.toLowerCase().includes(query) ||
-            log.method.toLowerCase().includes(query);
+            name.includes(query) ||
+            studentId.includes(query) ||
+            method.includes(query) ||
+            reason.includes(query);
 
         const matchesStatus =
-            status === "All" || log.result === status;
+            status === "All" || getResult(log) === status;
 
         return matchesSearch && matchesStatus;
     });
@@ -127,10 +129,11 @@ function filterLogs() {
     displayLogs(filteredLogs);
 }
 
-document.getElementById("searchLogs")
-    .addEventListener("input", filterLogs);
+// Search as the user types.
+searchInput.addEventListener("input", filterLogs);
 
-document.getElementById("statusFilter")
-    .addEventListener("change", filterLogs);
+// Filter when the status changes.
+statusFilter.addEventListener("change", filterLogs);
 
-displayLogs();
+// Load data when the page opens.
+fetchAccessLogs();

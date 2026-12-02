@@ -1,17 +1,45 @@
 
-let rooms = [
-    { id: 1, number: "101", building: "Block A", capacity: 4, occupied: 4 },
-    { id: 2, number: "102", building: "Block A", capacity: 3, occupied: 2 },
-    { id: 3, number: "103", building: "Block A", capacity: 4, occupied: 0 },
-    { id: 4, number: "201", building: "Block B", capacity: 2, occupied: 2 },
-    { id: 5, number: "202", building: "Block B", capacity: 3, occupied: 0 }
-];
+let rooms = [];
+
+const API_URL = "/api/rooms";
 
 const roomTableBody = document.getElementById("roomTableBody");
 const roomModal = document.getElementById("roomModal");
 const roomForm = document.getElementById("roomForm");
 
 let editingRoomId = null;
+
+// Convert backend data into frontend format
+function formatRoom(room) {
+    return {
+        id: room.room_id,
+        number: room.room_number,
+        building: room.building,
+        capacity: room.capacity,
+        occupied: room.occupied
+    };
+}
+
+// Fetch rooms from Flask API
+async function loadRooms() {
+    try {
+        const response = await fetch(API_URL);
+
+        if (!response.ok) {
+            throw new Error("Failed to fetch rooms");
+        }
+
+        const data = await response.json();
+
+        rooms = data.map(formatRoom);
+
+        searchRooms();
+
+    } catch (error) {
+        console.error("Error loading rooms:", error);
+        alert("Unable to load rooms from the database.");
+    }
+}
 
 function getRoomStatus(room) {
     if (room.occupied === 0) return "Available";
@@ -76,6 +104,7 @@ function displayRooms(list = rooms) {
 
 function updateRoomStatistics() {
     const total = rooms.length;
+
     const occupied = rooms.filter(room =>
         room.occupied > 0
     ).length;
@@ -95,6 +124,7 @@ function closeRoomModal() {
     roomModal.style.display = "none";
     roomForm.reset();
     editingRoomId = null;
+
     document.getElementById("roomModalTitle").textContent =
         "Add New Room";
 }
@@ -108,6 +138,7 @@ document.getElementById("openRoomModal")
 document.getElementById("closeRoomModal")
     .addEventListener("click", closeRoomModal);
 
+// Edit room
 function editRoom(id) {
     const room = rooms.find(item => item.id === id);
 
@@ -126,27 +157,58 @@ function editRoom(id) {
     openRoomModal();
 }
 
-function deleteRoom(id) {
+// Delete room
+async function deleteRoom(id) {
     if (!confirm("Are you sure you want to delete this room?")) {
         return;
     }
 
-    rooms = rooms.filter(room => room.id !== id);
-    displayRooms();
+    try {
+        const response = await fetch(`${API_URL}/${id}`, {
+            method: "DELETE"
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Failed to delete room");
+        }
+
+        alert("Room deleted successfully!");
+
+        await loadRooms();
+
+    } catch (error) {
+        console.error("Error deleting room:", error);
+        alert(error.message);
+    }
 }
 
-roomForm.addEventListener("submit", function(event) {
+// Add or update room
+roomForm.addEventListener("submit", async function(event) {
     event.preventDefault();
 
     const number = document.getElementById("roomNumber").value.trim();
     const building = document.getElementById("buildingName").value.trim();
-    const capacity = Number(document.getElementById("roomCapacity").value);
-    const occupied = Number(document.getElementById("occupiedCount").value);
 
-    if (!number || !building || !Number.isInteger(capacity) ||
-        !Number.isInteger(occupied) || capacity < 1 ||
-        occupied < 0 || occupied > capacity) {
-        alert("Please enter valid room details. Occupied students cannot exceed capacity.");
+    const capacity = Number(
+        document.getElementById("roomCapacity").value
+    );
+
+    const occupied = Number(
+        document.getElementById("occupiedCount").value
+    );
+
+    if (!number || !building ||
+        !Number.isInteger(capacity) ||
+        !Number.isInteger(occupied) ||
+        capacity < 1 ||
+        occupied < 0 ||
+        occupied > capacity) {
+
+        alert(
+            "Please enter valid room details. Occupied students cannot exceed capacity."
+        );
         return;
     }
 
@@ -161,29 +223,63 @@ roomForm.addEventListener("submit", function(event) {
         return;
     }
 
-    if (editingRoomId !== null) {
-        const room = rooms.find(item => item.id === editingRoomId);
+    const roomData = {
+        room_number: number,
+        building: building,
+        capacity: capacity,
+        occupied: occupied
+    };
 
-        room.number = number;
-        room.building = building;
-        room.capacity = capacity;
-        room.occupied = occupied;
-    } else {
-        rooms.push({
-            id: Date.now(),
-            number,
-            building,
-            capacity,
-            occupied
-        });
+    try {
+        let response;
+
+        if (editingRoomId !== null) {
+            // Update existing room
+            response = await fetch(`${API_URL}/${editingRoomId}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(roomData)
+            });
+
+        } else {
+            // Add new room
+            response = await fetch(API_URL, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(roomData)
+            });
+        }
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Failed to save room");
+        }
+
+        alert(
+            editingRoomId !== null
+                ? "Room updated successfully!"
+                : "Room added successfully!"
+        );
+
+        closeRoomModal();
+
+        await loadRooms();
+
+    } catch (error) {
+        console.error("Error saving room:", error);
+        alert(error.message);
     }
-
-    closeRoomModal();
-    displayRooms();
 });
 
-document.getElementById("searchRoom").addEventListener("input", function() {
-    const query = this.value.toLowerCase();
+// Search rooms
+function searchRooms() {
+    const query = document.getElementById("searchRoom")
+        .value.toLowerCase();
 
     const filteredRooms = rooms.filter(room =>
         room.number.toLowerCase().includes(query) ||
@@ -191,6 +287,10 @@ document.getElementById("searchRoom").addEventListener("input", function() {
     );
 
     displayRooms(filteredRooms);
-});
+}
 
-displayRooms();
+document.getElementById("searchRoom")
+    .addEventListener("input", searchRooms);
+
+// Load rooms when the page opens
+loadRooms();

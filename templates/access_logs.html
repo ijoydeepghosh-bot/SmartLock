@@ -20,26 +20,28 @@
 <div class="logs-stats">
     <div class="logs-stat-card">
         <p>Total Attempts</p>
-        <h2 id="totalAttempts">5</h2>
+        <h2 id="totalAttempts">0</h2>
     </div>
 
     <div class="logs-stat-card">
         <p>Granted Access</p>
-        <h2 id="grantedAttempts">3</h2>
+        <h2 id="grantedAttempts">0</h2>
     </div>
 
     <div class="logs-stat-card">
         <p>Denied Access</p>
-        <h2 id="deniedAttempts">2</h2>
+        <h2 id="deniedAttempts">0</h2>
     </div>
 </div>
 
 <div class="logs-panel">
-
     <div class="logs-table-heading">
         <h3>Recent Access Activity</h3>
-        <input type="text" id="searchLogs"
-               placeholder="Search student, room or roll...">
+        <input
+            type="text"
+            id="searchLogs"
+            placeholder="Search student ID or name..."
+        >
     </div>
 
     <div class="logs-filters">
@@ -56,12 +58,13 @@
         <table>
             <thead>
                 <tr>
+                    <th>Log ID</th>
+                    <th>Student ID</th>
                     <th>Student Name</th>
-                    <th>Roll Number</th>
-                    <th>Room</th>
                     <th>Date & Time</th>
                     <th>Authentication</th>
                     <th>Result</th>
+                    <th>Reason</th>
                 </tr>
             </thead>
 
@@ -72,7 +75,6 @@
     <p id="logsEmptyMessage" class="empty-message">
         No access records found.
     </p>
-
 </div>
 
 {% endblock %}

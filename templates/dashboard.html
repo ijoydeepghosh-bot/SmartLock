@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 
 {% block title %}Dashboard | SmartLock{% endblock %}
@@ -26,7 +25,7 @@
     <div class="stat-card">
         <div class="stat-icon green">🚪</div>
         <p>Total Rooms</p>
-        <h2 id="totalRooms">18</h2>
+        <h2 id="totalRooms">1</h2>
         <span>Registered rooms</span>
     </div>
 
@@ -46,7 +45,6 @@
 
 </div>
 
-
 <!-- Dashboard Lower Section -->
 <div class="dashboard-grid">
 
@@ -60,46 +58,25 @@
 
         <div class="table-container">
             <table>
-
                 <thead>
                     <tr>
                         <th>Student</th>
-                        <th>Room</th>
+                        <th>Student ID</th>
                         <th>Method</th>
                         <th>Status</th>
+                        <th>Date &amp; Time</th>
                     </tr>
                 </thead>
 
                 <tbody id="recentActivity">
-
                     <tr>
-                        <td>Rahul Das</td>
-                        <td>Room 101</td>
-                        <td>RFID</td>
-                        <td><span class="status success">Granted</span></td>
+                        <td colspan="5">Loading activity...</td>
                     </tr>
-
-                    <tr>
-                        <td>Priya Roy</td>
-                        <td>Room 102</td>
-                        <td>Face</td>
-                        <td><span class="status success">Granted</span></td>
-                    </tr>
-
-                    <tr>
-                        <td>Amit Sen</td>
-                        <td>Room 103</td>
-                        <td>Fingerprint</td>
-                        <td><span class="status danger">Denied</span></td>
-                    </tr>
-
                 </tbody>
-
             </table>
         </div>
 
     </div>
-
 
     <!-- Device Status -->
     <div class="dashboard-panel">
@@ -110,30 +87,19 @@
 
         <div class="device-item">
             <div>
-                <strong>Room 101</strong>
-                <p>ESP32 Controller</p>
+                <h4>ESP32 Controller</h4>
+                <p>Room 201</p>
             </div>
-            <span class="status success">Online</span>
-        </div>
 
-        <div class="device-item">
-            <div>
-                <strong>Room 102</strong>
-                <p>ESP32 Controller</p>
-            </div>
             <span class="status success">Online</span>
-        </div>
-
-        <div class="device-item">
-            <div>
-                <strong>Room 103</strong>
-                <p>ESP32 Controller</p>
-            </div>
-            <span class="status danger">Offline</span>
         </div>
 
     </div>
 
 </div>
 
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
 {% endblock %}
